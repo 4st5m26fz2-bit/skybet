@@ -1,0 +1,280 @@
+
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#081426">
+<title>SKYBET | لعبة الطيران</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(circle at top,#17395e,#071323 60%);color:#fff;font-family:Arial,sans-serif}
+.container{max-width:900px;margin:auto;padding:16px}
+header{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px}
+.logo{font-size:28px;font-weight:bold}
+.logo span{color:#ff9832}
+.card{background:#10243c;border:1px solid #294563;border-radius:18px;padding:18px;margin-bottom:15px}
+h2{font-size:20px}
+input{width:100%;padding:14px;margin:8px 0 14px;border-radius:10px;border:1px solid #294563;background:#07182b;color:white}
+button{background:#ff9832;color:#171717;border:0;padding:13px;border-radius:11px;font-weight:bold;cursor:pointer}
+button:disabled{opacity:.4}
+.secondary{background:#1c3c5d;color:white}
+.row{display:flex;gap:10px}
+.row button{flex:1}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.stat{background:#081a2d;padding:13px;border-radius:12px;text-align:center}
+.stat b{display:block;color:#ff9832;font-size:23px;margin-top:7px}
+.flight{height:250px;background:linear-gradient(#0b2947,#183b54);border-radius:16px;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden}
+.plane{font-size:75px}
+.score{position:absolute;top:15px;left:15px;font-size:30px;font-weight:bold}
+.message{position:absolute;bottom:15px;color:#c6eaff}
+.hidden{display:none!important}
+.grid{display:grid;grid-template-columns:1.2fr .8fr;gap:14px}
+.item{display:flex;justify-content:space-between;padding:10px;border-bottom:1px solid #ffffff18}
+.small{font-size:12px;color:#a8bed4;line-height:1.7}
+.notice{background:#081a2d;padding:13px;border-radius:12px;color:#a8bed4;font-size:12px;line-height:1.8}
+footer{text-align:center;color:#7890aa;font-size:12px;padding:15px}
+@media(max-width:650px){.grid{grid-template-columns:1fr}.container{padding:11px}}
+</style>
+</head>
+<body>
+<div class="container">
+
+<header>
+<div class="logo">✈ SKY<span>BET</span></div>
+<button id="logout" class="secondary hidden">خروج</button>
+</header>
+
+<section id="auth" class="card">
+<h2>أهلاً بك في SKYBET</h2>
+<p class="small">أنشئ حسابك وابدأ اللعب.</p>
+
+<label>اسم اللاعب</label>
+<input id="username" placeholder="اسم اللاعب" maxlength="18">
+
+<label>كلمة المرور</label>
+<input id="password" type="password" placeholder="8 أحرف على الأقل">
+
+<div class="row">
+<button id="register">إنشاء حساب</button>
+<button id="login" class="secondary">تسجيل الدخول</button>
+</div>
+
+<p id="authMessage" class="small"></p>
+</section>
+
+<main id="game" class="hidden">
+
+<section class="card stats">
+<div class="stat">النقاط<b id="points">0</b></div>
+<div class="stat">أفضل نتيجة<b id="best">0</b></div>
+<div class="stat">الرحلات<b id="trips">0</b></div>
+</section>
+
+<div class="grid">
+
+<section class="card">
+<h2>✈ رحلة الطيران</h2>
+
+<div class="flight">
+<div class="score" id="score">0</div>
+<div class="plane">✈️</div>
+<div class="message" id="message">ابدأ رحلتك الآن</div>
+</div>
+
+<div class="row" style="margin-top:12px">
+<button id="start">ابدأ الرحلة</button>
+<button id="finish" class="secondary" disabled>حفظ النتيجة</button>
+</div>
+
+<button id="collect" class="secondary" style="width:100%;margin-top:10px" disabled>
+⭐ اجمع نقطة
+</button>
+
+<p class="small">اجمع حتى 25 نقطة في كل رحلة.</p>
+</section>
+
+<aside>
+<section class="card">
+<h2>🎁 المكافأة اليومية</h2>
+<button id="daily" style="width:100%">استلام 10 نقاط</button>
+<p id="dailyMessage" class="small"></p>
+</section>
+
+<section class="card">
+<h2>آخر الرحلات</h2>
+<div id="history" class="small">لا توجد رحلات.</div>
+</section>
+</aside>
+
+</div>
+
+<section class="card">
+<h2>🏆 أفضل اللاعبين</h2>
+<div id="leaders"></div>
+</section>
+
+<div class="notice">
+هذه لعبة ترفيهية بالنقاط الافتراضية فقط.
+لا يوجد إيداع أو سحب أو مراهنات مالية.
+النقاط ليس لها قيمة مالية ولا يمكن تحويلها.
+</div>
+
+</main>
+
+<footer>SKYBET © 2026</footer>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+
+let score=0;
+let running=false;
+
+async function api(url,method="GET",data){
+ const response=await fetch("/api"+url,{
+  method,
+  credentials:"same-origin",
+  headers:{"Content-Type":"application/json"},
+  body:data?JSON.stringify(data):undefined
+ });
+
+ const result=await response.json();
+
+ if(!response.ok)throw Error(result.error||"حدث خطأ");
+
+ return result;
+}
+
+function showError(message){
+ $("authMessage").textContent=message;
+}
+
+function escapeHTML(value){
+ return String(value).replace(/[&<>"']/g,c=>({
+  "&":"&amp;",
+  "<":"&lt;",
+  ">":"&gt;",
+  '"':"&quot;",
+  "'":"&#39;"
+ }[c]));
+}
+
+async function refresh(){
+ const user=await api("/me");
+
+ $("points").textContent=user.points;
+ $("best").textContent=user.best;
+ $("trips").textContent=user.trips;
+
+ const today=new Date().toISOString().slice(0,10);
+ $("daily").disabled=user.lastDaily===today;
+
+ $("dailyMessage").textContent=
+ user.lastDaily===today?"استلمت مكافأة اليوم بالفعل.":"";
+
+ const history=await api("/history");
+
+ $("history").innerHTML=history.length?
+ history.map(item=>`
+ <div class="item">
+ <span>${new Date(item.created_at+"Z").toLocaleDateString("ar-EG")}</span>
+ <b>+${item.score}</b>
+ </div>`).join("")
+ :"لا توجد رحلات بعد.";
+
+ const leaders=await api("/leaders");
+
+ $("leaders").innerHTML=leaders.map((item,index)=>`
+ <div class="item">
+ <span>${index+1}. ${escapeHTML(item.username)}</span>
+ <b>${item.best_score} نقطة</b>
+ </div>`).join("");
+}
+
+async function enter(endpoint){
+ try{
+  await api(endpoint,"POST",{
+   username:$("username").value,
+   password:$("password").value
+  });
+
+  $("auth").classList.add("hidden");
+  $("game").classList.remove("hidden");
+  $("logout").classList.remove("hidden");
+
+  await refresh();
+ }catch(error){
+  showError(error.message);
+ }
+}
+
+$("register").onclick=()=>enter("/register");
+$("login").onclick=()=>enter("/login");
+
+$("logout").onclick=async()=>{
+ await api("/logout","POST");
+ location.reload();
+};
+
+$("daily").onclick=async()=>{
+ try{
+  await api("/daily","POST");
+  await refresh();
+ }catch(error){
+  $("dailyMessage").textContent=error.message;
+ }
+};
+
+$("start").onclick=()=>{
+ if(running)return;
+
+ running=true;
+ score=0;
+
+ $("score").textContent="0";
+ $("message").textContent="الرحلة بدأت!";
+ $("start").disabled=true;
+ $("finish").disabled=false;
+ $("collect").disabled=false;
+};
+
+$("collect").onclick=()=>{
+ if(!running||score>=25)return;
+
+ score++;
+ $("score").textContent=score;
+};
+
+$("finish").onclick=async()=>{
+ if(!running)return;
+
+ running=false;
+
+ $("start").disabled=false;
+ $("finish").disabled=true;
+ $("collect").disabled=true;
+
+ try{
+  await api("/round","POST",{score});
+  $("message").textContent="تم حفظ النتيجة بنجاح!";
+  await refresh();
+ }catch(error){
+  $("message").textContent=error.message;
+ }
+};
+
+(async()=>{
+ try{
+  await api("/me");
+
+  $("auth").classList.add("hidden");
+  $("game").classList.remove("hidden");
+  $("logout").classList.remove("hidden");
+
+  await refresh();
+ }catch(error){}
+})();
+</script>
+</body>
+</html>
